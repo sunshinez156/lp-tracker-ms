@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="x-leapauto-guide" content="leapauto-guide-v1" />
+<meta name="x-leapauto-guide-rev" content="2" />
+<title>离谱汽车 · 动态轨迹通用私有部署教程（自建服务器 / NAS / 容器云全兼容）</title>
+<style>
+  :root {
+    --bg-page: #121417;
+    --surface-card: #1b1e23;
+    --surface-inset: rgba(255, 255, 255, 0.055);
+    --surface-elevated: #22262c;
+    --border-glass: rgba(255, 255, 255, 0.11);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --text-primary: #eceff4;
+    --text-secondary: #9aa2af;
+    --text-muted: #68707d;
+    --btn-primary-bg: #e4e4e4;
+    --btn-primary-fg: #202020;
+    --status-good: #00c853;
+    --status-good-soft: rgba(0, 200, 83, 0.13);
+    --status-warn: #f59e0b;
+    --status-warn-soft: rgba(245, 158, 11, 0.13);
+    --code-bg: #101216;
+  }
+  html.light, body.light {
+    --bg-page: #f3f4f6;
+    --surface-card: #ffffff;
+    --surface-inset: rgba(0, 0, 0, 0.045);
+    --surface-elevated: #f8f9fa;
+    --border-glass: rgba(0, 0, 0, 0.10);
+    --border-subtle: rgba(0, 0, 0, 0.06);
+    --text-primary: #1f2328;
+    --text-secondary: #57606a;
+    --text-muted: #8c959f;
+    --btn-primary-bg: #303030;
+    --btn-primary-fg: #ffffff;
+    --status-good: #00a846;
+    --status-good-soft: rgba(0, 168, 70, 0.11);
+    --status-warn: #d97706;
+    --status-warn-soft: rgba(217, 119, 6, 0.11);
+    --code-bg: #f1f3f5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+  button { font-family: inherit; }
+  a { color: var(--status-good); text-decoration: none; }
+
+  .web-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 12px 16px;
+  }
+  body.embed-app .web-header { display: none; }
+  .web-header-inner {
+    max-width: 680px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .web-title { font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--status-good); box-shadow: 0 0 8px var(--status-good); }
+  .theme-btn {
+    border: 1px solid var(--border-glass); background: var(--surface-inset);
+    color: var(--text-primary); border-radius: 8px; padding: 5px 10px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+
+  .container {
+    max-width: 680px; margin: 0 auto;
+    padding: 14px 14px 40px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+
+  .pack-banner {
+    background: var(--surface-card); border: 1px solid var(--border-glass);
+    border-radius: 15px; padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .pack-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+  .pack-sub { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .primary-action-btn {
+    width: 100%; min-height: 38px; padding: 8px 14px; border: none; border-radius: 10px;
+    background: var(--btn-primary-bg); color: var(--btn-primary-fg);
+    font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s;
+  }
+  .primary-action-btn:active { opacity: 0.82; }
+
+  .guide-tabs {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--surface-elevated); border: 1px solid var(--border-glass);
+    border-radius: 12px; padding: 3px;
+    display: grid; grid-template-columns: 1.1fr 1.15fr 0.9fr; gap: 4px;
+  }
+  body:not(.embed-app) .guide-tabs { top: 56px; }
+  .g-tab {
+    height: 34px; border: none; border-radius: 9px; background: transparent;
+    color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .g-tab.active { background: var(--btn-primary-bg); color: var(--btn-primary-fg); }
+
+  .route-switch {
+    background: var(--surface-card); border: 1px solid var(--border-glass);
+    border-radius: 11px; padding: 3px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  .r-btn {
+    min-height: 33px; border: none; border-radius: 8px; background: transparent;
+    color: var(--text-secondary); font-size: 11.6px; font-weight: 600; cursor: pointer; padding: 4px 6px;
+  }
+  .r-btn.active { background: var(--status-good-soft); color: var(--status-good); font-weight: 700; }
+  .route-box { display: none; flex-direction: column; gap: 12px; }
+  .route-box.active { display: flex; }
+
+  .tab-pane { display: none; flex-direction: column; gap: 12px; }
+  .tab-pane.active { display: flex; }
+
+  .step-card {
+    background: var(--surface-card); border: 1px solid var(--border-glass);
+    border-radius: 15px; padding: 14px 15px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .step-head { display: flex; align-items: center; gap: 8px; }
+  .step-badge {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+    background: var(--status-good-soft); color: var(--status-good); flex-shrink: 0;
+  }
+  .step-title { font-size: 14px; font-weight: 700; flex: 1; }
+  .step-p { font-size: 12.5px; color: var(--text-secondary); line-height: 1.56; }
+  .step-p b { color: var(--text-primary); }
+  .step-p code {
+    font-family: Consolas, Monaco, monospace; font-size: 11.5px;
+    background: var(--surface-inset); padding: 1px 5px; border-radius: 4px; color: var(--text-primary);
+  }
+
+  .copy-line {
+    background: var(--code-bg); border: 1px solid var(--border-subtle);
+    border-radius: 10px; padding: 8px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .copy-line code {
+    font-family: Consolas, Monaco, monospace; font-size: 11.5px; color: var(--text-primary);
+    word-break: break-all; flex: 1;
+  }
+  .copy-tag {
+    border: 1px solid var(--border-glass); background: var(--surface-card);
+    color: var(--text-primary); border-radius: 7px; padding: 4px 10px;
+    font-size: 11.5px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+  }
+
+  .file-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .f-chip {
+    font-family: Consolas, Monaco, monospace; font-size: 11px;
+    padding: 2px 7px; border-radius: 6px;
+    background: var(--surface-inset); border: 1px solid var(--border-subtle); color: var(--text-primary);
+  }
+
+  .warn-box {
+    background: var(--status-warn-soft); border-left: 3px solid var(--status-warn);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.52; color: var(--text-primary);
+  }
+  .good-box {
+    background: var(--status-good-soft); border-left: 3px solid var(--status-good);
+    border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.52; color: var(--text-primary);
+  }
+
+  .ui-mockup {
+    background: #0d1015; color: #e6edf3;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 12px;
+    padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .ui-mock-cap { font-size: 11px; color: #9aa2af; display: flex; justify-content: space-between; }
+  .ur-dropdown-mock {
+    background: #171c24; border: 1.5px solid #00c853; border-radius: 8px;
+    padding: 8px 10px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 700; color: #4ade80;
+  }
+  .ur-row-2col { display: grid; grid-template-columns: 0.9fr 1.35fr; gap: 7px; }
+  @media (max-width: 360px) { .ur-row-2col { grid-template-columns: 1fr; } }
+  .ur-field {
+    background: #171c24; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px;
+    padding: 7px 9px; font-size: 11.5px; font-family: Consolas, monospace; word-break: break-all;
+  }
+  .ur-wrong { font-size: 11px; color: #ff6b6b; text-decoration: line-through; opacity: 0.88; margin-bottom: 3px; }
+  .ur-right {
+    background: rgba(0,200,83,0.16); border: 1.5px solid #00c853; border-radius: 8px;
+    padding: 6px 8px; font-size: 11.5px; font-weight: 700; color: #4ade80;
+  }
+
+  .prompt-pre {
+    white-space: pre-wrap; word-break: break-all;
+    font-size: 11.5px; line-height: 1.52; color: #d1fae5;
+    font-family: Consolas, Monaco, monospace;
+    background: #141922; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 9px; padding: 10px; max-height: 290px; overflow-y: auto;
+  }
+
+  .faq-item {
+    background: var(--surface-card); border: 1px solid var(--border-glass);
+    border-radius: 13px; overflow: hidden;
+  }
+  .faq-q {
+    width: 100%; border: none; background: transparent; color: var(--text-primary);
+    padding: 12px 14px; text-align: left; font-size: 12.5px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+  }
+  .faq-a {
+    display: none; padding: 10px 14px 12px; font-size: 12px; color: var(--text-secondary);
+    line-height: 1.58; border-top: 1px solid var(--border-subtle);
+  }
+  .faq-a b, .faq-a code { color: var(--text-primary); }
+  .faq-item.open .faq-a { display: block; }
+
+  .toast-float {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #00c853; color: #07130b; font-size: 12.5px; font-weight: 700;
+    padding: 9px 18px; border-radius: 99px; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+    z-index: 300; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    max-width: 90vw; text-align: center;
+  }
+  .toast-float.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header class="web-header">
+  <div class="web-header-inner">
+    <div class="web-title">
+      <span class="dot-live"></span>
+      <span>离谱汽车 · 动态轨迹通用私有部署教程</span>
+    </div>
+    <button id="themeBtn" class="theme-btn" type="button">切换深/浅色</button>
+  </div>
+</header>
+
+<main class="container">
+  <!-- 置顶：一条万能部署公式 + 避坑提醒 + 一键复制速查包 -->
+  <section class="pack-banner">
+    <div>
+      <div class="pack-title">📋 全平台通用标准服务 · App 仅需两框接入</div>
+      <div class="pack-sub">
+        采集服务端是标准 Docker / Python 3.10+ 服务（默认监听 <code>7860</code> 端口），<b>不绑定任何平台</b>，按一条万能规律即可在任意环境运行：
+        <br/>• <b>有本地持久化磁盘</b>（自有云服务器 VPS / 家庭 NAS / 软路由 / 常开电脑）：自动使用本地 SQLite，<b>只需配 1 个环境变量 <code>API_SECRET</code></b>；
+        <br/>• <b>无本地磁盘的容器云平台</b>（Hugging Face / Render / Koyeb / Zeabur / ClawCloud 等）：多配 1 个外部 PostgreSQL 连接串 <code>DATABASE_URL=postgresql://...</code>（如免费 Neon / Supabase / 自建 PG）。
+      </div>
+    </div>
+    <div class="warn-box">
+      ⚠️ <b>机房 WAF 避坑提醒</b>：零跑官方网关目前已对阿里云（含<b>魔搭创空间 ModelScope</b>、阿里云 ECS）等部分机房 IP 段启用阿里云盾 WAF 拦截（采集会报 <code>HTTP 405 (query)</code>）。<b>请勿在魔搭直接部署</b>；若您的自有云服务器恰好处于受限机房，也可通过环境变量 <code>LEAP_PROXY_URL</code> 指定代理出口。
+    </div>
+    <button class="primary-action-btn" type="button" onclick="copyPcCheatSheet()">一键复制「电脑端通用部署速查包」发微信</button>
+  </section>
+
+  <!-- 三栏导航 -->
+  <nav class="guide-tabs" id="gTabs">
+    <button class="g-tab active" data-pane="paneSteps" type="button">🚀 图文步骤</button>
+    <button class="g-tab" data-pane="paneAi" type="button">🤖 AI 辅助/代配</button>
+    <button class="g-tab" data-pane="paneFaq" type="button">🩺 常见排错</button>
+  </nav>
+
+  <!-- ==================== Tab 1：通用服务器/NAS 与 免服务器容器云 双路线步骤 ==================== -->
+  <section id="paneSteps" class="tab-pane active">
+    <div class="route-switch" id="routeSwitch">
+      <button class="r-btn active" data-route="routeNas" type="button">🖥️ 自建服务器 / NAS / 裸机</button>
+      <button class="r-btn" data-route="routeHf" type="button">☁️ 免服务器容器云 (HF 等)</button>
+    </div>
+
+    <!-- 路线 1：通用 Linux 云服务器 / 家庭 NAS / 软路由 / Python 裸机 -->
+    <div id="routeNas" class="route-box active">
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">STEP 1</span>
+          <span class="step-title">获取通用部署包（x86_64 / ARM64 全兼容）</span>
+        </div>
+        <div class="step-p">
+          在你的云服务器（VPS）、家庭 NAS、软路由或常开电脑上，从官方发布仓下载 ZIP 解压（或 <code>git clone</code>），进入 <b>lp-tracker-ms</b> 目录（内置标准 <code>Dockerfile.universal</code>、一键 <code>docker-compose.yml</code> 与每 30 分钟自动热更新守护进程）：
+        </div>
+        <div class="copy-line">
+          <code>git clone --depth=1 https://github.com/stephenwang1011/lpauto-release.git &amp;&amp; cd lpauto-release/lp-tracker-ms</code>
+          <button class="copy-tag" type="button" onclick="copyTxt('git clone --depth=1 https://github.com/stephenwang1011/lpauto-release.git && cd lpauto-release/lp-tracker-ms')">复制命令</button>
+        </div>
+        <div class="file-chips">
+          <span class="f-chip">docker-compose.yml</span><span class="f-chip">Dockerfile.universal</span>
+          <span class="f-chip">bootstrap.py</span><span class="f-chip">ota_updater.py</span><span class="f-chip">app.py</span>
+          <span class="f-chip">web_ui.py</span><span class="f-chip">db.py</span><span class="f-chip">leap_client.py</span>
+          <span class="f-chip">poller.py</span><span class="f-chip">service.py</span>
+        </div>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">STEP 2</span>
+          <span class="step-title">任选一种方式一键启动（自动持久化 SQLite）</span>
+        </div>
+        <div class="step-p">
+          • <b>方式 A：通用 Docker Compose（Linux 云服务器 / 软路由 / Windows / Mac 推荐）</b>：
+        </div>
+        <div class="copy-line">
+          <code>API_SECRET=你的16位自定义强密码 docker compose up -d --build</code>
+          <button class="copy-tag" type="button" onclick="copyTxt('API_SECRET=ChangeMe12345678 docker compose up -d --build')">复制命令</button>
+        </div>
+        <div class="step-p">
+          • <b>方式 B：NAS 图形界面（飞牛 fnOS / 群晖 / 极空间 / 威联通 / 1Panel / 宝塔）</b>：<br/>
+          打开 Docker → <b>Compose / 项目 → 新增项目</b>，路径选 <code>lp-tracker-ms</code> 目录，将环境变量 <code>API_SECRET</code> 改为 12 位以上强密码，启动即可（数据库默认保存在同级 <code>./data/leapauto-tracker.db</code>）。<br/>
+          • <b>方式 C：无 Docker 环境纯 Python 3.10+ 裸机直接运行</b>：
+        </div>
+        <div class="copy-line">
+          <code>pip install -r requirements.txt &amp;&amp; API_SECRET=你的16位强密码 python -u bootstrap.py --entry app.py</code>
+          <button class="copy-tag" type="button" onclick="copyTxt('pip install -r requirements.txt && API_SECRET=ChangeMe12345678 python -u bootstrap.py --entry app.py')">复制命令</button>
+        </div>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">STEP 3</span>
+          <span class="step-title">配置访问地址（公网 HTTPS 反代 / 异地组网 / 局域网）</span>
+        </div>
+        <div class="step-p">
+          按服务器所在网络环境，任选一种地址填入手机 App「设置 → 动态轨迹服务配置」的<b>「轨迹服务地址」</b>：
+        </div>
+        <div class="ui-mockup">
+          <div class="ui-mock-cap"><span>四种通用接入方式（App 均原生兼容）</span><span>容器默认监听 7860</span></div>
+          <div class="ur-field" style="border-color:#00c853;">
+            ① <b>公网云服务器（VPS）或自有域名（公网强制 HTTPS）</b>：<br/>
+            用 Caddy（2 行配置 <code>track.你的域名.com { reverse_proxy 127.0.0.1:7860 }</code> 自动签发证书）、Nginx、1Panel、宝塔、Lucky 或 Cloudflare Tunnel 反代 <code>7860</code> 端口，App 填：<br/>
+            <span style="color:#4ade80;">https://track.你的域名.com</span>（支持自定义端口与子路径如 <code>https://域名:8443/tracker</code>）
+          </div>
+          <div class="ur-field" style="border-color:#00c853;">
+            ② <b>Tailscale / ZeroTier 异地组网（家庭 NAS / 无公网 IP 服务器强烈推荐）</b>：<br/>
+            服务器与手机装免费 Tailscale 登录同账号，免域名免配证书，户外 5G 全天候加密直连：<br/>
+            <span style="color:#4ade80;">http://100.x.y.z:7860</span>
+          </div>
+          <div class="ur-field">
+            ③ <b>家庭 Wi-Fi 局域网直连（零额外配置）</b>：<br/>
+            <span style="color:#9aa2af;">http://192.168.x.x:7860</span>（外出开车时服务器照常 24h 采集，回家连 Wi-Fi 秒同步全部行程）
+          </div>
+        </div>
+        <div class="step-p">
+          第二框填入 <code>API_SECRET</code> → 直接点击 <b>「保存」</b>，App 会自动完成连通测试、机房 405 预检、凭据同步与首次实车采样验收！
+        </div>
+      </article>
+    </div>
+
+    <!-- 路线 2：免服务器容器云平台（Hugging Face / Render / Koyeb / Zeabur 等 + Neon PG） -->
+    <div id="routeHf" class="route-box">
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">CLOUD 1</span>
+          <span class="step-title">申请免费云端 PostgreSQL 数据库（如 Neon / Supabase）</span>
+        </div>
+        <div class="step-p">
+          免费容器云（Hugging Face Spaces / Render / Koyeb / Zeabur 等）重启会重置容器内临时磁盘，只需接一个免费外部 PostgreSQL 数据库即可永久保存数据：<br/>
+          1. 打开 <code>https://neon.tech</code>（支持 GitHub 一键登录，免费 512 MB 免绑卡，够存数年行程）新建 Project；<br/>
+          2. 点击 <b>Connect</b>（勾选 Pooled connection），复制 <code>postgresql://...</code> 连接串备用。
+        </div>
+        <div class="copy-line">
+          <code>https://neon.tech</code>
+          <button class="copy-tag" type="button" onclick="copyTxt('https://neon.tech')">复制网址</button>
+        </div>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">CLOUD 2</span>
+          <span class="step-title">部署到任意 Docker 容器云（以 Hugging Face 0元为例）</span>
+        </div>
+        <div class="step-p">
+          <b>通用规则</b>：在 <b>Render / Koyeb / Zeabur / ClawCloud / Hugging Face</b> 等任何支持 Docker 的云平台，只需使用目录内的 <code>Dockerfile.universal</code>（重命名为 <code>Dockerfile</code>），暴露 <code>7860</code> 端口，并设置 <code>API_SECRET</code> 与 <code>DATABASE_URL</code> 两个环境变量即可！<br/>
+          以下以免绑卡、免费 2vCPU/16GB 的 <b>Hugging Face Spaces</b> 为例：
+        </div>
+        <div class="copy-line">
+          <code>https://huggingface.co/new-space</code>
+          <button class="copy-tag" type="button" onclick="copyTxt('https://huggingface.co/new-space')">复制网址</button>
+        </div>
+        <div class="ui-mockup">
+          <div class="ui-mock-cap"><span>HF Space 必核对三项</span><span>两框直连无需额外网关 Token</span></div>
+          <div class="ur-field" style="border-color:#00c853;">
+            ① Space SDK：<b style="color:#4ade80;">✓ Docker → Blank</b>（Hardware 保持免费 <code>CPU basic · Free</code>）
+          </div>
+          <div class="ur-field" style="border-color:#00c853;">
+            ② Visibility：<b style="color:#4ade80;">✓ Public（公开容器路由）</b>（所有 <code>/api/*</code> 与网页均受 <code>API_SECRET</code> 强密码 + 防爆破保护，选 Public 让 App 直接两框连接）
+          </div>
+          <div class="ur-field">
+            ③ Settings → Variables and secrets → <b>New secret</b>（新增 2 个密文）：<br/>
+            • <b style="color:#4ade80;">API_SECRET</b> = 自定义 12 位以上强密码<br/>
+            • <b style="color:#4ade80;">DATABASE_URL</b> = 第 1 步复制的 <code>postgresql://...</code> 连接串
+          </div>
+        </div>
+        <div class="step-p">
+          将 <code>lp-tracker-ms</code> 目录下的 <b><code>Dockerfile.universal</code> 改名为 <code>Dockerfile</code></b> 后上传目录内文件至 Space 根目录，等待状态变为绿色 <b>Running</b>。
+        </div>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">CLOUD 3</span>
+          <span class="step-title">提取 HTTPS 直连域名填入 App & 可选保活</span>
+        </div>
+        <div class="step-p">
+          1. 复制平台分配的 HTTPS 运行域名（例如 HF 在右上角 <b>Embed this Space</b> 中复制 Direct URL：<code>https://用户名-lp-tracker.hf.space</code>；其他容器云直接复制其分配的 <code>https://xxx</code> 域名）：
+        </div>
+        <div class="ui-mockup">
+          <div class="ur-wrong">❌ 勿填代码仓库网页地址：https://huggingface.co/spaces/用户名/lp-tracker</div>
+          <div class="ur-right">✅ 正确服务直连运行地址：https://用户名-lp-tracker.hf.space</div>
+        </div>
+        <div class="step-p">
+          2. 若所用免费容器平台空闲会休眠，可在免费 <a href="https://uptimerobot.com" target="_blank" rel="noopener">uptimerobot.com</a> 新建监控：类型选 <b>Keyword monitoring</b>，URL 填 <code>https://你的服务域名/health</code>，关键词填 <code>leapauto-tracker</code>，条件选 <b>Start incident when keyword does not exist</b>。<br/>
+          3. 回到手机 App「动态轨迹服务配置」填入该 HTTPS 地址与 <code>API_SECRET</code> → 直接点击 <b>「保存」</b>（自动完成连通检测、凭据同步与首次实车采样验收）！
+        </div>
+        <div class="good-box">
+          💡 <b>通用「家庭共享副账号」防顶号技巧</b>：在零跑官方 App 用家人手机号开通共享副账号 → 在离谱汽车 App 临时登录副账号点一次「保存」把副账号喂给服务端 → 退出登回车主主账号（退出账号不会清空轨迹配置！主账号回来后即便再点「保存」也会智能保留云端已在线的副账号凭据不覆盖，彻底解耦永不互踢）。
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 2：通用聊天 AI 辅助 + 终端 AI Agent 全自动部署双模式 ==================== -->
+  <section id="paneAi" class="tab-pane">
+    <div class="route-switch" id="aiModeSwitch">
+      <button class="r-btn active" data-aimode="aiModeChat" type="button">💬 聊天 AI 教我配 (豆包/DS等)</button>
+      <button class="r-btn" data-aimode="aiModeAgent" type="button">⚡ 终端 AI 全自动部署</button>
+    </div>
+
+    <!-- 模式 1：通用网页/手机聊天 AI（豆包 / DeepSeek / ChatGPT / Kimi / 元宝）零幻觉手把手辅助 -->
+    <div id="aiModeChat" class="route-box active">
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">CHAT AI</span>
+          <span class="step-title">发给豆包 / DeepSeek / ChatGPT / Kimi 手把手定制指导</span>
+        </div>
+        <div class="step-p">
+          不用装任何编程软件！下方提示词已内置本项目的<b>完整精准技术规格</b>（杜绝 AI 乱编端口或漏文件）。一键复制后打开手机或电脑上的 <b>豆包、DeepSeek、ChatGPT、Kimi、腾讯元宝</b> 粘贴发送，只需在最后一行写上你的设备（或把报错截图发给它），AI 就会零幻觉一步一问带你配好：
+        </div>
+        <div class="ui-mockup">
+          <div class="ui-mock-cap"><span>通用对话 AI 零幻觉辅助提示词（所有聊天 AI 通用）</span><span>改最后一行你的设备即可</span></div>
+          <pre id="aiPromptChat" class="prompt-pre">你现在是「离谱汽车」动态轨迹私有服务端的部署顾问。请严格依据以下【唯一真实技术规格】一步一步指导我完成部署或排错（严禁编造不存在的环境变量、端口或命令；每次只教我做 1~2 步，等我反馈结果后再继续下一步）：
+
+【项目唯一真实技术规格】
+1. 官方公开代码仓：https://github.com/stephenwang1011/lpauto-release ，必须使用仓库中的 lp-tracker-ms/ 完整子目录（不可漏掉 bootstrap.py 与 ota_updater.py，否则启动会报 ModuleNotFoundError）。
+2. 架构与端口：标准 Python 3.10+ / FastAPI 服务，默认监听 0.0.0.0:7860；目录内置跨架构通用镜像文件 Dockerfile.universal（基于 python:3.11-slim，兼容 x86_64/ARM64）和一键 docker-compose.yml（默认挂载 ./data:/mnt/workspace 持久保存 SQLite 与每 30 分钟自动热更新文件）。
+3. 环境变量规则：
+   - 有本地持久化磁盘（自有云服务器 VPS / 家庭 NAS / 软路由 / 常开电脑）：唯一必填只有 API_SECRET（12~16位以上字母+数字强密码），数据库自动使用本地 SQLite，无需配置 DATABASE_URL。
+   - 无本地持久磁盘的免运维容器云（Hugging Face Spaces / Render / Koyeb / Zeabur / ClawCloud 等）：需将目录内 Dockerfile.universal 重命名为 Dockerfile，暴露 7860 端口，并在平台 Secrets 密文中配置 API_SECRET 和 DATABASE_URL=postgresql://...（如免费 Neon https://neon.tech 或 Supabase 连接串；HF Space 可见性需设为 Public 以便手机 App 两框直连）。
+   - 裸机无 Docker 启动命令：pip install -r requirements.txt 后运行 python -u bootstrap.py --entry app.py（带 API_SECRET 环境变量）。
+4. 机房 WAF 避坑：零跑网关对阿里云（含魔搭创空间 ModelScope、阿里云 ECS）等部分机房 IP 启用了 WAF 拦截，采集会报 HTTP 405 (query)；请避开魔搭/阿里云直连，或通过环境变量 LEAP_PROXY_URL=http://代理IP:端口 指定代理出口。
+5. 验收与手机 App 接入规则：
+   - 手机 App「设置 -> 动态轨迹服务配置」只有两个输入框：「轨迹服务地址」+「管理密码 (API_SECRET)」。
+   - 安全约束：公网域名与公网 IP 强制要求 https://（公网服务器可用 Caddy 两行配置 `域名 { reverse_proxy 127.0.0.1:7860 }`、Nginx、1Panel、宝塔、Lucky 或 Cloudflare Tunnel 反代）；仅家庭局域网私网 IP（192.168.x.x / 10.x.x.x / 172.16~31.x.x）与 Tailscale 异地组网网段（100.64.0.0/10，如 http://100.x.y.z:7860）允许直接使用 http://。
+   - 自检接口：GET /health 应返回 200 且含 leapauto-tracker；带请求头 X-Tracker-Secret: &lt;API_SECRET&gt; 调用 POST /api/diag/gateway-probe 返回 waf_blocked: false 即代表当前网络出口可正常连通零跑网关。
+
+【我的实际设备/环境与需求】
+我的情况是：&lt;在此填写，例如：我有一台飞牛 fnOS NAS 没公网 IP / 我有一台腾讯云 Ubuntu 服务器和域名 / 我没有任何服务器想用免费方案&gt;
+请先告诉我最适合我的方案，并从第 1 步开始手把手教我。</pre>
+          <button class="primary-action-btn" type="button" onclick="copyChatAiPrompt()">📋 一键复制「通用聊天 AI 辅助提示词」</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- 模式 2：终端型 AI Agent 全自动无人值守部署 -->
+    <div id="aiModeAgent" class="route-box">
+      <article class="step-card">
+        <div class="step-head">
+          <span class="step-badge">AI AGENT</span>
+          <span class="step-title">一句话让终端 AI 助手全自动部署并验收</span>
+        </div>
+        <div class="step-p">
+          使用 <b>OpenCode、Claude Code、Cursor、Trae 或 Windsurf</b> 等具备终端执行能力的 AI 编程助手，复制下方提示词即可全自动部署到<b>任意 Linux 云服务器（VPS）、家庭 NAS、本机或 Hugging Face 容器云</b>（连强密码都可由 AI 自动生成）：
+        </div>
+        <div class="ui-mockup">
+          <div class="ui-mock-cap"><span>终端 AI Agent 全自动部署提示词</span><span>按目标环境填对应项即可</span></div>
+          <pre id="aiPromptMs" class="prompt-pre">请帮我全自动部署并验收「离谱汽车」动态轨迹采集服务端（按下方我提供的目标环境执行；全程严禁将密钥写入公开仓库，完成后清理临时凭据）：
+
+【基础配置】服务管理密码 API_SECRET：&lt;可自定义16位强密码，若未修改此尖括号请自动为我生成20位随机字母+数字强密码&gt;
+
+【模式 A：部署到 Linux 云服务器 (VPS) / 家庭 NAS / 软路由 / 本机】
+- 目标机器 SSH（就在当前电脑本机部署则留空）：&lt;如 root@你的服务器IP 或留空&gt;
+- 公网反代域名（走局域网或 Tailscale 则留空）：&lt;如 track.example.com 或留空&gt;
+1) 从 https://github.com/stephenwang1011/lpauto-release 拉取完整 lp-tracker-ms/ 目录到持久化路径（如 /opt/leapauto-tracker/lp-tracker-ms，务必保留全部文件含 bootstrap.py 与 ota_updater.py）；
+2) 若目标机器有 Docker，写入 .env（API_SECRET=&lt;密码&gt;）并执行 docker compose up -d --build（使用内置 Dockerfile.universal 与 ./data:/mnt/workspace SQLite 持久化）；若无 Docker，则用 Python 3.10+ venv 安装 requirements.txt 并配置 systemd 常驻运行 python -u bootstrap.py --entry app.py；
+3) 若填写了公网反代域名，自动配置本机 Caddy / Nginx 将 HTTPS 流量反代至 127.0.0.1:7860；
+4) 请求 GET /health 确认返回 200（含 leapauto-tracker），再带 X-Tracker-Secret 头请求 POST /api/diag/gateway-probe 验证 waf_blocked == false（若为 true 提示我配置 LEAP_PROXY_URL 或更换非受限机房），最后输出可直接填入手机 App 两框的「轨迹服务地址」与「API_SECRET」。
+
+【模式 B：免服务器部署到 Hugging Face Space（或其他容器云）+ Neon 数据库】
+- HF Write Token：&lt;在此填入 hf_... 写权限令牌，不用模式 B 则留空&gt;
+- DATABASE_URL：&lt;在此填入 Neon/Supabase 的 postgresql://... 连接串&gt;
+1) 拉取完整 lp-tracker-ms/ 目录并将 Dockerfile.universal 复制覆盖为 Dockerfile；
+2) 调用 HF Hub API 创建或复用 Public Docker Space（&lt;owner&gt;/lp-tracker，sdk=docker，private=false，免费 cpu-basic），通过 Space Secret API 写入密文 API_SECRET 与 DATABASE_URL；
+3) git push 上线后轮询 /runtime 直至 RUNNING 且 GET /health 返回 200 OK，调用 POST /api/diag/gateway-probe 验证 waf_blocked == false，清理本地临时目录后把 https://&lt;owner&gt;-lp-tracker.hf.space 直连地址、API_SECRET 以及 UptimeRobot 保活参数（Keyword monitoring、关键词 leapauto-tracker、条件 Start incident when keyword does not exist）发给我。</pre>
+          <button class="primary-action-btn" type="button" onclick="copyAiPrompt()">📋 一键复制「终端 AI Agent 全自动提示词」</button>
+        </div>
+        <div class="warn-box">
+          🔒 <b>安全提醒</b>：请仅在<b>您自己电脑上的本地可信 AI 编程工具</b>中使用含 SSH 或平台令牌的提示词，切勿发到公共群聊。
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ==================== Tab 3：通用常见排错 FAQ ==================== -->
+  <section id="paneFaq" class="tab-pane">
+    <div class="faq-item open">
+      <button class="faq-q" type="button"><span>1. 部署在魔搭创空间或某台云服务器上，采集报 HTTP 405 (query) 怎么办？</span><span>⌄</span></button>
+      <div class="faq-a">说明该云机房的公网出口 IP 段（如阿里云/魔搭机房）被零跑网关的阿里云盾 WAF 拦截了。<br/>• <b>最简解决</b>：换到 <b>家庭 NAS / 软路由（住宅宽带 IP 永不被封）</b>、未受限的其他云厂商 VPS，或 <b>Hugging Face Spaces</b>；<br/>• <b>保留原服务器进阶解决</b>：如果您仍想用这台云服务器，只需给容器增加一个环境变量 <code>LEAP_PROXY_URL=http://你的家庭或非受限代理IP:端口</code>，采集请求就会经该代理出口访问零跑网关。</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" type="button"><span>🔄 2. 收到 App「采集服务有新版本」提示时，任何平台都能自动热更新吗？</span><span>⌄</span></button>
+      <div class="faq-a"><b>是的，且升级绝不丢历史数据！</b><br/>• 只要通过内置默认入口（<code>bootstrap.py</code>，Docker Compose 默认已启用）启动，不论跑在自有服务器、NAS 还是容器云，默认每 <b>30 分钟</b>都会自动巡检 GitHub 官方发布仓（SHA-256 校验 + 驻车空闲 1 秒无感热更），也可在 Web 工作台点击 <b>「运维管理 → 立即检查并更新」</b>；<br/>• 若需手动重建 Docker 镜像，在服务器目录执行 <code>git pull &amp;&amp; docker compose up -d --build</code> 即可（数据在独立的 <code>./data</code> 或外部 PostgreSQL 中完好保留）。</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" type="button"><span>3. 用自己的云服务器（公网 IP）保存地址时，App 提示“公网地址必须使用 HTTPS”？</span><span>⌄</span></button>
+      <div class="faq-a">为防止您的零跑登录凭据与车辆实时位置在公网被明文嗅探，<b>所有公网域名和公网 IP 均强制要求 <code>https://</code></b>（仅家庭局域网 <code>192.168.x.x</code> / <code>10.x.x.x</code> / <code>172.16~31.x.x</code> 及 Tailscale <code>100.64.0.0/10</code> 加密内网放行 <code>http://</code>）。<br/>在自有云服务器上只需用 <b>Caddy</b>（自动免费申请证书，2 行配置：<code>track.你的域名.com { reverse_proxy 127.0.0.1:7860 }</code>）、Nginx、1Panel、宝塔或 Cloudflare Tunnel 套一层 HTTPS 反代即可；若没有域名，也可在云服务器与手机上装免费 <b>Tailscale</b> 用 <code>http://100.x.y.z:7860</code> 加密直连！</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" type="button"><span>4. 家庭 NAS 在家连 Wi-Fi 能看轨迹，出门用 5G 流量怎么随时连？</span><span>⌄</span></button>
+      <div class="faq-a">即使出门在外手机没连回家里，<b>家里的 NAS 仍在 24 小时不间断记录每一趟行程</b>（回家连 Wi-Fi 打开 App 即自动补齐）。<br/>若想户外 5G 随时实时查看，在 NAS 与手机上同时装免费的 <b>Tailscale</b>（或 ZeroTier），App 地址填 <code>http://100.x.y.z:7860</code> 即可免公网 IP 全天候直连；家里有公网 IPv4/IPv6 的车友也可用 Lucky 配 <code>https://域名:端口</code> 反代。</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" type="button"><span>5. 部署在其他容器云（Render / Koyeb / Zeabur / HF）通用注意事项？</span><span>⌄</span></button>
+      <div class="faq-a">① 无持久化卷的容器云务必配置 <code>DATABASE_URL=postgresql://...</code>（如免费 Neon / Supabase），否则容器重建会清空本地 SQLite；<br/>② 容器端口填 <code>7860</code>，并使用目录中的 <code>Dockerfile.universal</code>（重命名为 <code>Dockerfile</code>）；<br/>③ 若用 HF Space，在 Settings 中将空间设为 <b>Public</b> 并复制 <code>https://用户名-空间名.hf.space</code> 直连域名填入 App 两框。</div>
+    </div>
+    <div class="faq-item">
+      <button class="faq-q" type="button"><span>6. UptimeRobot 保活监控怎么配才不会误报红灯？</span><span>⌄</span></button>
+      <div class="faq-a">自有云服务器与家庭 NAS 24 小时常开<b>无需配置保活</b>；仅免费休眠型容器云需要：新建监控时类型选 <b>Keyword monitoring</b>，URL 填 <code>https://你的服务域名/health</code>，关键词填 <code>leapauto-tracker</code>，右侧条件框务必改为 <b>Start incident when keyword does not exist</b>。</div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast-float">已复制到剪贴板</div>
+
+<script>
+(function() {
+  "use strict";
+  const params = new URLSearchParams(window.location.search || "");
+  if (params.get("embed") === "app") {
+    document.body.classList.add("embed-app");
+  }
+  const initTheme = params.get("theme");
+  if (initTheme === "light") {
+    document.documentElement.classList.add("light");
+    document.body.classList.add("light");
+  } else if (initTheme !== "dark" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+    document.documentElement.classList.add("light");
+    document.body.classList.add("light");
+  }
+
+  const themeBtn = document.getElementById("themeBtn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", function() {
+      document.documentElement.classList.toggle("light");
+      document.body.classList.toggle("light");
+    });
+  }
+
+  const toastEl = document.getElementById("toast");
+  let toastTimer = 0;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() { toastEl.classList.remove("show"); }, 2300);
+  }
+
+  window.copyTxt = function(txt, customMsg) {
+    let handledNative = false;
+    try {
+      if (window.LeapGuideBridge && typeof window.LeapGuideBridge.copyText === "function") {
+        window.LeapGuideBridge.copyText(String(txt));
+        handledNative = true;
+      }
+    } catch (_e) {}
+    if (!handledNative) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(txt)).catch(function() { fallbackExecCopy(txt); });
+      } else {
+        fallbackExecCopy(txt);
+      }
+    }
+    showToast(customMsg || ("已复制：" + (txt.length > 30 ? txt.slice(0, 30) + "..." : txt)));
+  };
+
+  function fallbackExecCopy(txt) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = String(txt);
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (_e) {}
+  }
+
+  window.copyPcCheatSheet = function() {
+    const pack = [
+      "【离谱汽车 · 动态轨迹全平台通用私有部署速查包】",
+      "⚠️ 机房提示：零跑网关对阿里云/魔搭等部分机房出口启用了 WAF 拦截（报 HTTP 405），请避开魔搭直连（或配 LEAP_PROXY_URL 代理）。",
+      "1. 获取通用部署包：https://github.com/stephenwang1011/lpauto-release （解压或 git clone 进入 lp-tracker-ms 目录，默认监听 7860 端口）",
+      "2A. 【自有云服务器 VPS / 家庭 NAS / 软路由 / 常开电脑（自带本地 SQLite）】一行启动：API_SECRET=自定义16位强密码 docker compose up -d --build （无 Docker 可跑：pip install -r requirements.txt && API_SECRET=强密码 python -u bootstrap.py --entry app.py）。公网服务器用 Caddy/Nginx/Lucky 配 HTTPS 反代 7860；无公网 IP 或家庭 NAS 推荐装免费 Tailscale 填 http://100.x.y.z:7860 或局域网 http://192.168.x.x:7860",
+      "2B. 【免服务器容器云（HF / Render / Koyeb / Zeabur 等 + 免费 Neon PG 库）】① https://neon.tech 建库复制 postgresql:// 连接串；② 将 Dockerfile.universal 改名为 Dockerfile 部署到容器云（HF Space 选 Docker+Public），Secrets 配置 API_SECRET 与 DATABASE_URL；③ 复制分配的 HTTPS 运行域名（可选配 UptimeRobot Keyword monitoring 监控 /health 关键词 leapauto-tracker，条件 Start incident when keyword does not exist）",
+      "3. 回到手机 App「设置 -> 动态轨迹服务配置」，填入服务地址和 API_SECRET 两项 -> 直接点击「保存」（自动完成连通检测、凭据同步与首次实车采样验收）即可！"
+    ].join("\n");
+    window.copyTxt(pack, "✅ 全平台通用部署速查包已复制！去微信粘贴发给电脑即可");
+  };
+
+  window.copyChatAiPrompt = function() {
+    const txt = document.getElementById("aiPromptChat").innerText;
+    window.copyTxt(txt, "💬 聊天 AI 辅助提示词已复制！发给豆包/DeepSeek/ChatGPT 并填上你的设备即可");
+  };
+
+  window.copyAiPrompt = function() {
+    const txt = document.getElementById("aiPromptMs").innerText;
+    window.copyTxt(txt, "🤖 AI 通用自动部署提示词已复制！填写目标环境参数后发给 AI 即可");
+  };
+
+  document.getElementById("gTabs").addEventListener("click", function(ev) {
+    const btn = ev.target.closest(".g-tab");
+    if (!btn) return;
+    const targetId = btn.getAttribute("data-pane");
+    document.querySelectorAll(".g-tab").forEach(function(b) { b.classList.toggle("active", b === btn); });
+    document.querySelectorAll(".tab-pane").forEach(function(p) { p.classList.toggle("active", p.id === targetId); });
+  });
+
+  const routeSwitch = document.getElementById("routeSwitch");
+  if (routeSwitch) {
+    routeSwitch.addEventListener("click", function(ev) {
+      const btn = ev.target.closest(".r-btn");
+      if (!btn) return;
+      const targetRoute = btn.getAttribute("data-route");
+      routeSwitch.querySelectorAll(".r-btn").forEach(function(b) { b.classList.toggle("active", b === btn); });
+      document.getElementById("paneSteps").querySelectorAll(".route-box").forEach(function(box) { box.classList.toggle("active", box.id === targetRoute); });
+    });
+  }
+
+  const aiModeSwitch = document.getElementById("aiModeSwitch");
+  if (aiModeSwitch) {
+    aiModeSwitch.addEventListener("click", function(ev) {
+      const btn = ev.target.closest(".r-btn");
+      if (!btn) return;
+      const targetMode = btn.getAttribute("data-aimode");
+      aiModeSwitch.querySelectorAll(".r-btn").forEach(function(b) { b.classList.toggle("active", b === btn); });
+      document.getElementById("paneAi").querySelectorAll(".route-box").forEach(function(box) { box.classList.toggle("active", box.id === targetMode); });
+    });
+  }
+
+  const initPane = document.body.getAttribute("data-init-pane") || params.get("pane");
+  if (initPane && document.getElementById(initPane)) {
+    document.querySelectorAll(".g-tab").forEach(function(b) { b.classList.toggle("active", b.getAttribute("data-pane") === initPane); });
+    document.querySelectorAll(".tab-pane").forEach(function(p) { p.classList.toggle("active", p.id === initPane); });
+  }
+
+  document.querySelectorAll(".faq-q").forEach(function(btn) {
+    btn.addEventListener("click", function() { btn.parentElement.classList.toggle("open"); });
+  });
+})();
+</script>
+</body>
+</html>

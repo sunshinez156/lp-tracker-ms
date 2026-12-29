@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.env
+.env.*
+data/
+.local_data/
+.git/
